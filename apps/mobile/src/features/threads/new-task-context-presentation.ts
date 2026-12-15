@@ -163,6 +163,7 @@ export function fillNewTaskWorkspaceBranch(input: {
   }>;
   readonly projectCwd: string | null;
   readonly worktreeDefaultSettled: boolean;
+  readonly worktreeBaseBranch?: string | undefined;
 }): ComposerDraftWorkspaceSelection {
   const { selection } = input;
   if (selection.branch !== null) return selection;
@@ -173,7 +174,7 @@ export function fillNewTaskWorkspaceBranch(input: {
       input.branches.find((branch) => !branch.isRemote && branch.current) ??
       null;
     return input.worktreeDefaultSettled && base
-      ? { ...selection, branch: base.name, worktreePath: null }
+      ? { ...selection, branch: input.worktreeBaseBranch || base.name, worktreePath: null }
       : selection;
   }
   if (!selection.followsCurrentCheckout || input.projectCwd === null) return selection;
@@ -197,6 +198,7 @@ export function resolveNewTaskDraftWorkspace(input: {
   readonly canChooseWorkspace: boolean;
   readonly defaultMode: WorkspaceMode;
   readonly defaultModeSettled: boolean;
+  readonly worktreeBaseBranch?: string | undefined;
   readonly isGitRepo: boolean;
   readonly tracksGitRepositories?: boolean | undefined;
   readonly branches: Parameters<typeof fillNewTaskWorkspaceBranch>[0]["branches"];
@@ -212,6 +214,7 @@ export function resolveNewTaskDraftWorkspace(input: {
     }),
     branches: input.branches,
     projectCwd: input.projectCwd,
+    worktreeBaseBranch: input.worktreeBaseBranch,
     worktreeDefaultSettled: selection?.mode !== undefined || input.defaultModeSettled,
   });
 }

@@ -44,6 +44,7 @@ import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { retargetDraftWorkspace } from "../../lib/retargetDraftWorkspace";
 import { trackPendingWorkspaceDefault } from "../../lib/draftWorkspaceDefaults";
 import { vcsEnvironment } from "../../state/vcs";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { resolveDefaultWorktreeBaseBranch } from "../BranchToolbar.logic";
 import { seedDraftModelSelection } from "../../lib/seedDraftModelSelection";
 import { draftFanoutSelectionsAtom } from "./chatViewSend";
@@ -227,7 +228,14 @@ export function useDraftEnvironmentRouting(input: DraftEnvironmentRoutingInput) 
       } while (cursor !== undefined && !call.signal.aborted);
     }
     const result = await readRefs({ environmentId, input: { cwd, limit: 2 } }, call);
-    return result._tag === "Success" ? resolveDefaultWorktreeBaseBranch(result.value.refs) : null;
+    if (result._tag !== "Success") return null;
+    const settings = appAtomRegistry.get(serverEnvironment.settingsValueAtom(environmentId));
+    return resolveDefaultWorktreeBaseBranch(
+      result.value.refs,
+      settings
+        ? resolveProjectSettings(settings, projectRef.projectId).settings.worktreeBaseBranch
+        : "",
+    );
   };
   const readWorktreeBaseStable = useStableCallback(readWorktreeBase);
   const refreshBeforeSend = () => {

@@ -1,3 +1,6 @@
+import { useAtomValue } from "@effect/atom-react";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import { serverEnvironment } from "../state/server";
 import { ThreadDetailsControl } from "./chat/ThreadDetailsControl";
 import { contextMenuSourceOf } from "../contextMenuSource";
 import { ComposerContextLabel } from "./ComposerContextLabel";
@@ -696,9 +699,16 @@ export function BranchToolbarBranchSelector({
     });
   };
 
-  const worktreeBaseBranchCandidate = isInitialBranchesLoadPending
-    ? null
-    : resolveDefaultWorktreeBaseBranch(refs);
+  const projectId = activeProjectRef?.projectId ?? null;
+  const preferredBase = useAtomValue(
+    serverEnvironment.settingsValueAtom(environmentId),
+    (settings) =>
+      settings && resolveProjectSettings(settings, projectId).settings.worktreeBaseBranch,
+  );
+  const worktreeBaseBranchCandidate =
+    isInitialBranchesLoadPending || preferredBase === null
+      ? null
+      : resolveDefaultWorktreeBaseBranch(refs, preferredBase);
 
   const projectCloneDone = useProjectClone(activeProjectRef)?.phase === "done";
   const refreshStaleRefs = useEffectEvent(() => {

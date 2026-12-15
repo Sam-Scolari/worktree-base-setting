@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { dedupeRemoteBranchesWithLocalMatches } from "@t3tools/shared/git";
 import {
   isWorktreeChangeBlocked,
+  resolveDefaultWorktreeBaseBranch,
   resolveBranchSelectionTarget,
   resolveDraftEnvModeAfterBranchChange,
   resolveEnvironmentSelectionAfterBranchChange,
@@ -13,6 +14,13 @@ import {
   shouldIncludeBranchPickerItem,
   isBranchHoldCurrent,
 } from "./BranchToolbar.logic";
+
+it("uses the configured worktree base even outside the first page, once the clone has refs", () => {
+  const refs = [{ name: "main", current: true, isDefault: true }];
+  expect(resolveDefaultWorktreeBaseBranch([], "staging")).toBeNull();
+  expect(resolveDefaultWorktreeBaseBranch(refs, "staging")).toBe("staging");
+  expect(resolveDefaultWorktreeBaseBranch(refs, "")).toBe("main");
+});
 
 describe("resolveDraftEnvModeAfterBranchChange", () => {
   it("switches to local mode when returning from an existing worktree to the main worktree", () => {
