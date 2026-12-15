@@ -1,7 +1,6 @@
 import { managedRuntimeModeDenial } from "@t3tools/client-runtime/contract-labels";
 import {
   DEFAULT_SERVER_SETTINGS,
-  trimAsciiWhitespace,
   type ModelSelection,
   type WorktreeSubmodules,
 } from "@t3tools/contracts";
@@ -25,7 +24,6 @@ import { runtimeModeConfig, runtimeModeOptions } from "../chat/runtimeModeConfig
 import { PULL_REQUEST_MERGE_METHOD_LABELS } from "../pullRequest/pullRequestDetail.logic";
 import { TraitsPicker } from "../chat/TraitsPicker";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-import { DraftInput } from "../ui/draft-input";
 import { WorktreeBaseBranchPicker } from "../WorktreeBaseBranchPicker";
 import { toastManager } from "../ui/toast";
 import { Switch } from "../ui/switch";
@@ -110,7 +108,6 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
   );
   const mixedPermissions = useScopedSettingsMixed(["defaultRuntimeMode"]);
   const PermissionIcon = runtimeModeConfig[settings.defaultRuntimeMode].icon;
-  const mixedBase = useScopedSettingsMixed(["worktreeBaseBranch"]);
   const mixedWorkspace = useScopedSettingsMixed(["defaultThreadEnvMode"]);
   const mixedAutoPull = useScopedSettingsMixed(["defaultAutoPull"]);
   const mixedAgentCredits = useScopedSettingsMixed(["removeAgentCreditsOnMerge"]);
@@ -223,10 +220,17 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
       }
     />
   );
+  const workspace = mixedWorkspace ? null : (effective?.defaultThreadEnvMode ?? null);
+  const checkout =
+    workspace === "worktree" && isProjectScope && scope.members.length === 1
+      ? scope.members[0]
+      : null;
   const workspaceRow = (
     <SettingsRow
       serverScoped
-      settingKeys={["defaultThreadEnvMode"]}
+      settingKeys={
+        checkout ? ["defaultThreadEnvMode", "worktreeBaseBranch"] : ["defaultThreadEnvMode"]
+      }
       mixed={mixedWorkspace}
       id={searchableSetting("new-threads").id}
       title={gt`Workspace`}
@@ -244,72 +248,50 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
         ) : null
       }
       control={
-        <Select
-          value={mixedWorkspace ? null : (effective?.defaultThreadEnvMode ?? null)}
-          onValueChange={(value) => {
-            if (value === "local" || value === "worktree")
-              updateSettings({ defaultThreadEnvMode: value });
-          }}
+        <div
+          className={
+            checkout
+              ? "grid w-full min-w-0 gap-2 @min-[24rem]/settings-row:grid-cols-[auto_13rem]"
+              : "contents"
+          }
         >
-          <SelectTrigger size="sm" aria-label={gt`Default workspace`}>
-            <SelectValue>
-              {(value: string | null) =>
-                value === "local" || value === "worktree"
-                  ? resolveEnvModeLabel(value, m)
-                  : unavailable
-                    ? gt({ context: "setting value cannot be read" })`Unavailable`
-                    : gt({ context: "values differ across targets" })`Mixed`
+          <Select
+            value={workspace}
+            onValueChange={(value) => {
+              if (value === "local" || value === "worktree")
+                updateSettings({ defaultThreadEnvMode: value });
+            }}
+          >
+            <SelectTrigger size="sm" aria-label={gt`Default workspace`}>
+              <SelectValue>
+                {(value: string | null) =>
+                  value === "local" || value === "worktree"
+                    ? resolveEnvModeLabel(value, m)
+                    : unavailable
+                      ? gt({ context: "setting value cannot be read" })`Unavailable`
+                      : gt({ context: "values differ across targets" })`Mixed`
+                }
+              </SelectValue>
+            </SelectTrigger>
+            <SelectPopup align="end" alignItemWithTrigger={false}>
+              <SelectItem value="local">{resolveEnvModeLabel("local", m)}</SelectItem>
+              <SelectItem value="worktree">{resolveEnvModeLabel("worktree", m)}</SelectItem>
+            </SelectPopup>
+          </Select>
+          {checkout ? (
+            <WorktreeBaseBranchPicker
+              key={checkout.id}
+              environmentId={checkout.environmentId}
+              cwd={checkout.workspaceRoot}
+              value={settings.worktreeBaseBranch}
+              onValueChange={(worktreeBaseBranch) => updateSettings({ worktreeBaseBranch })}
+              startFromOrigin={settings.newWorktreesStartFromOrigin}
+              onStartFromOriginChange={(checked) =>
+                updateSettings({ newWorktreesStartFromOrigin: checked })
               }
-            </SelectValue>
-          </SelectTrigger>
-          <SelectPopup align="end" alignItemWithTrigger={false}>
-            <SelectItem value="local">{resolveEnvModeLabel("local", m)}</SelectItem>
-            <SelectItem value="worktree">{resolveEnvModeLabel("worktree", m)}</SelectItem>
-          </SelectPopup>
-        </Select>
-      }
-    />
-  );
-
-  const checkout = isProjectScope && scope.members.length === 1 ? scope.members[0] : null;
-  const saveBase = (branch: string) =>
-    updateSettings({ worktreeBaseBranch: trimAsciiWhitespace(branch) });
-  const baseRow = (
-    <SettingsRow
-      serverScoped
-      settingKeys={["worktreeBaseBranch"]}
-      mixed={mixedBase}
-      {...searchableSetting("worktree-base-branch")}
-      description={gt`Branch to start new worktrees from. Leave empty to use the repository default.`}
-      resetAction={
-        settings.worktreeBaseBranch || mixedBase ? (
-          <SettingResetButton ariaLabel={gt`Reset to default`} onClick={() => saveBase("")} />
-        ) : null
-      }
-      control={
-        checkout ? (
-          <WorktreeBaseBranchPicker
-            key={checkout.id}
-            environmentId={checkout.environmentId}
-            cwd={checkout.workspaceRoot}
-            value={settings.worktreeBaseBranch}
-            onValueChange={saveBase}
-            startFromOrigin={settings.newWorktreesStartFromOrigin}
-            onStartFromOriginChange={(checked) =>
-              updateSettings({ newWorktreesStartFromOrigin: checked })
-            }
-          />
-        ) : (
-          <DraftInput
-            size="sm"
-            className="w-full sm:w-72"
-            aria-label={gt`Base branch`}
-            value={mixedBase ? "" : settings.worktreeBaseBranch}
-            placeholder={mixedBase ? gt`Mixed` : gt`Automatic`}
-            spellCheck={false}
-            onCommit={saveBase}
-          />
-        )
+            />
+          ) : null}
+        </div>
       }
     />
   );
@@ -405,7 +387,6 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
           {modelRow}
           {fallbackRow}
           {workspaceRow}
-          {baseRow}
         </>
       ) : category === "general" ? (
         <>
@@ -484,7 +465,6 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
             }
           />
           {workspaceRow}
-          {baseRow}
         </>
       ) : (
         <>

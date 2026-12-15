@@ -1023,13 +1023,6 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("default workspace mode draft local worktree")],
   },
   {
-    id: "worktree-base-branch",
-    title: msg("Base branch"),
-    to: "/settings/threads",
-    scope: "project-defaults",
-    searchTerms: [msg("default workspace mode draft local worktree")],
-  },
-  {
     id: "worktree-submodules",
     title: msg("Submodules"),
     to: "/settings/worktrees",
