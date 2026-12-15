@@ -432,6 +432,7 @@ export function NewTaskFlowProvider(
       selection,
       canChooseWorkspace,
       defaultMode: defaultWorkspaceMode,
+      worktreeBaseBranch: projectSettings.settings.worktreeBaseBranch,
       defaultModeSettled: projectDefaults.defaultWorkspaceModeSettled,
       isGitRepo,
       tracksGitRepositories,
@@ -737,7 +738,12 @@ export function NewTaskFlowProvider(
     updateComposerDraftSettings(selectedProjectDraftKey, {
       workspaceSelection: {
         mode,
-        branch: mode === "local" ? localSelection.branch : selectedBranchName,
+        branch:
+          mode === "local"
+            ? localSelection.branch
+            : workspaceMode !== mode && projectSettings.settings.worktreeBaseBranch
+              ? null
+              : selectedBranchName,
         worktreePath: mode === "local" ? localSelection.worktreePath : selectedWorktreePath,
         ...(draftStartFromOrigin !== undefined ? { startFromOrigin: draftStartFromOrigin } : {}),
         ...(draftRepositories !== undefined ? { repositories: draftRepositories } : {}),

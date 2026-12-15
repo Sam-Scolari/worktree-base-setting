@@ -43,7 +43,7 @@ interface ComposerSelectionInput {
   readonly activeThread: EnvironmentThreadShell | undefined;
   readonly activeRuntime: ReturnType<typeof deriveThreadStructureRuntime>;
   readonly activeProjectSettings: {
-    readonly settings: { readonly newWorktreesStartFromOrigin: boolean };
+    readonly settings: Pick<UnifiedSettings, "newWorktreesStartFromOrigin" | "worktreeBaseBranch">;
   };
   readonly settings: UnifiedSettings;
   readonly providerStatuses: ReadonlyArray<ServerProvider>;
@@ -53,6 +53,8 @@ interface ComposerSelectionInput {
   readonly runtimeMode: RuntimeMode;
   readonly isLocalDraftThread: boolean;
   readonly canOverrideServerThreadEnvMode: boolean;
+  readonly envMode: DraftThreadEnvMode;
+  readonly setPendingServerThreadBranch: (branch: string | null) => void;
   readonly setPendingServerThreadEnvModeEntry: Dispatch<
     SetStateAction<{ readonly threadId: ThreadId; readonly mode: DraftThreadEnvMode } | null>
   >;
@@ -82,6 +84,8 @@ export function useComposerSelection(input: ComposerSelectionInput) {
     runtimeMode,
     isLocalDraftThread,
     canOverrideServerThreadEnvMode,
+    envMode,
+    setPendingServerThreadBranch,
     setPendingServerThreadEnvModeEntry,
     setPendingServerThreadStartFromOriginByThreadId,
     scheduleComposerFocus,
@@ -254,7 +258,10 @@ export function useComposerSelection(input: ComposerSelectionInput) {
   const onEnvModeChange = (mode: DraftThreadEnvMode) => {
     if (multipleModelSelections !== null) return;
     cancelHeldComposerSend(composerTargetKey(composerDraftTarget));
+    const resetBase =
+      mode === "worktree" && envMode !== mode && activeProjectSettings.settings.worktreeBaseBranch;
     if (canOverrideServerThreadEnvMode) {
+      if (resetBase) setPendingServerThreadBranch(null);
       if (activeThread) setPendingServerThreadEnvModeEntry({ threadId: activeThread.id, mode });
       scheduleComposerFocus();
       return;
@@ -262,6 +269,7 @@ export function useComposerSelection(input: ComposerSelectionInput) {
     if (isLocalDraftThread) {
       setDraftThreadContext(composerDraftTarget, {
         envMode: mode,
+        ...(resetBase ? { branch: null } : {}),
         workspaceExplicit: true,
         startFromOrigin: resolveNewDraftStartFromOrigin({
           envMode: mode,

@@ -1,6 +1,7 @@
 import { managedRuntimeModeDenial } from "@t3tools/client-runtime/contract-labels";
 import {
   DEFAULT_SERVER_SETTINGS,
+  trimAsciiWhitespace,
   type ModelSelection,
   type WorktreeSubmodules,
 } from "@t3tools/contracts";
@@ -24,6 +25,8 @@ import { runtimeModeConfig, runtimeModeOptions } from "../chat/runtimeModeConfig
 import { PULL_REQUEST_MERGE_METHOD_LABELS } from "../pullRequest/pullRequestDetail.logic";
 import { TraitsPicker } from "../chat/TraitsPicker";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import { DraftInput } from "../ui/draft-input";
+import { WorktreeBaseBranchPicker } from "../WorktreeBaseBranchPicker";
 import { toastManager } from "../ui/toast";
 import { Switch } from "../ui/switch";
 import { resolveDefaultModelSettingsPresentation } from "./ProjectDefaultsSettings.logic";
@@ -107,6 +110,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
   );
   const mixedPermissions = useScopedSettingsMixed(["defaultRuntimeMode"]);
   const PermissionIcon = runtimeModeConfig[settings.defaultRuntimeMode].icon;
+  const mixedBase = useScopedSettingsMixed(["worktreeBaseBranch"]);
   const mixedWorkspace = useScopedSettingsMixed(["defaultThreadEnvMode"]);
   const mixedAutoPull = useScopedSettingsMixed(["defaultAutoPull"]);
   const mixedAgentCredits = useScopedSettingsMixed(["removeAgentCreditsOnMerge"]);
@@ -267,6 +271,49 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
     />
   );
 
+  const checkout = isProjectScope && scope.members.length === 1 ? scope.members[0] : null;
+  const saveBase = (branch: string) =>
+    updateSettings({ worktreeBaseBranch: trimAsciiWhitespace(branch) });
+  const baseRow = (
+    <SettingsRow
+      serverScoped
+      settingKeys={["worktreeBaseBranch"]}
+      mixed={mixedBase}
+      {...searchableSetting("worktree-base-branch")}
+      description={gt`Branch to start new worktrees from. Leave empty to use the repository default.`}
+      resetAction={
+        settings.worktreeBaseBranch || mixedBase ? (
+          <SettingResetButton ariaLabel={gt`Reset to default`} onClick={() => saveBase("")} />
+        ) : null
+      }
+      control={
+        checkout ? (
+          <WorktreeBaseBranchPicker
+            key={checkout.id}
+            environmentId={checkout.environmentId}
+            cwd={checkout.workspaceRoot}
+            value={settings.worktreeBaseBranch}
+            onValueChange={saveBase}
+            startFromOrigin={settings.newWorktreesStartFromOrigin}
+            onStartFromOriginChange={(checked) =>
+              updateSettings({ newWorktreesStartFromOrigin: checked })
+            }
+          />
+        ) : (
+          <DraftInput
+            size="sm"
+            className="w-full sm:w-72"
+            aria-label={gt`Base branch`}
+            value={mixedBase ? "" : settings.worktreeBaseBranch}
+            placeholder={mixedBase ? gt`Mixed` : gt`Automatic`}
+            spellCheck={false}
+            onCommit={saveBase}
+          />
+        )
+      }
+    />
+  );
+
   const fallbackRow = !isProjectScope ? (
     <SettingsRow
       serverScoped
@@ -358,6 +405,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
           {modelRow}
           {fallbackRow}
           {workspaceRow}
+          {baseRow}
         </>
       ) : category === "general" ? (
         <>
@@ -436,6 +484,7 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
             }
           />
           {workspaceRow}
+          {baseRow}
         </>
       ) : (
         <>
